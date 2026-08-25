@@ -18,7 +18,7 @@
 | Weak_Store | `getWeakQuestions()`、`saveWeakQuestions()`、`addWeakQuestion()`、`removeWeakQuestion()` |
 | リセット（両 Store の3キーを削除する横断処理） | `resetStats()` |
 | Result_Reporter | `showResult()` |
-| 画面遷移 | `showQuizScreen()`、`showQuestion()`、`nextQuestion()`、`goHome()`、`retryMode()`、`switchTab()` |
+| 画面遷移 | `showQuizScreen()`、`showQuestion()`（選択肢の並び替えに `shuffle()` を使用）、`nextQuestion()`、`goHome()`、`retryMode()`、`switchTab()` |
 | ダイアログ | `showRandomModal()`、`closeModal()` |
 
 ## Architecture
@@ -167,11 +167,13 @@ function shuffle<T>(array: T[]): T[]            // Fisher-Yates（非破壊）
 4. `categoryResults` をカテゴリごとの `{ total, correct: 0 }` で初期化する
 5. `currentIndex = 0`、`correctCount = 0` にリセットし、出題画面へ遷移する（件数検査はない）
 
-Level 投影は次の形で行い、`explanation` は Level 非依存の共通値、選択肢の並びは JSON 定義順のまま維持する（要件9.5）。
+Level 投影は次の形で行い、`explanation` は Level 非依存の共通値とする。`choices` はここでは JSON 定義順のまま複製し、並び替えは出題時（`showQuestion()`）に行う（要件6.4〜6.6 / 9.5）。
 
 ```js
 { ...question[level], id: question.id, category: question.category, explanation: question.explanation }
 ```
+
+Question_Set 要素はモードごとに `allQuestions` から都度スプレッド複製されるため、`showQuestion()` が `answer` を並び替え後の位置へ書き換えても元の Question_Bank には影響しない。
 
 モード別の差分:
 
@@ -189,9 +191,9 @@ Level 投影は次の形で行い、`explanation` は Level 非依存の共通�
 function selectAnswer(selectedIndex: number): void
 ```
 
-- `answered === true` の場合は即 return（要件6.10）
-- 正誤判定は `selectedIndex === currentQuestion.answer`（要件6.6）
-- 副作用の順序: Progress_Store の集計更新（要件8.1）→ 正解時のみセッション集計とカテゴリ集計を加算 → Weak_Store 更新（正解かつ `weak` モードなら削除、誤答なら追加）→ `saveStats()` → 選択肢の表示更新と `disabled` 化 → 解説表示 → 次操作ボタン表示（ラベルは最終問題なら「結果を見る」、それ以外は「次の問題」。要件6.7〜6.9 / 6.11 / 6.12）
+- `answered === true` の場合は即 return（要件6.12）
+- 正誤判定は `selectedIndex === currentQuestion.answer`。この `answer` は `showQuestion()` で並び替え後の正解位置へ更新済みの値である（要件6.8）
+- 副作用の順序: Progress_Store の集計更新（要件8.1）→ 正解時のみセッション集計とカテゴリ集計を加算 → Weak_Store 更新（正解かつ `weak` モードなら削除、誤答なら追加）→ `saveStats()` → 選択肢の表示更新と `disabled` 化 → 解説表示 → 次操作ボタン表示（ラベルは最終問題なら「結果を見る」、それ以外は「次の問題」。要件6.9〜6.11 / 6.13 / 6.14）
 
 ### Progress_Store / Weak_Store
 
@@ -241,7 +243,7 @@ function closeModal(): void
 
 - `switchTab()` は2つのモード一覧の `display` を排他的に切り替えるだけで、Question_Set・学習記録・苦手リストには触れない（要件2.2 / 2.7 / 2.8）。`active` クラス付与は暗黙のグローバル `event` に依存するため、クリック経由でのみ正しく動作する（要件2.3）。
 - `updateStatsDisplay()` / `updateWeakCounts()` は保存値をそのまま表示し、総解答数0の Level は正解率を「-%」とする（要件1.11 / 1.12 / 5.5 / 8.4〜8.6）。
-- `showQuestion()` は進捗 `${currentIndex + 1} / ${currentQuestions.length}`、カテゴリバッジ、問題文（CSS `white-space: pre-line` により `\n` を改行として表示）、`${i + 1}. ${choice}` 形式の選択肢を描画し、解説と次操作を非表示に戻して `answered = false` にする（要件6.1〜6.5）。`currentQuestions[currentIndex]` は無検査参照である。
+- `showQuestion()` は当該 Question の `shuffledChoices` が未設定なら、`shuffle()` で選択肢のインデックス順を無作為化して `shuffledChoices` を生成し、`answer` を並び替え後の正解位置へ書き換える。設定済みなら再生成せず既存の並びを再利用する（採点後の再描画でも順序を保つため。要件6.4〜6.6）。その後、進捗 `${currentIndex + 1} / ${currentQuestions.length}`、カテゴリバッジ、問題文（CSS `white-space: pre-line` により `\n` を改行として表示）、`${i + 1}. ${choice}` 形式の選択肢（`shuffledChoices` を描画）を表示し、解説と次操作を非表示に戻して `answered = false` にする（要件6.1〜6.3 / 6.5 / 6.7）。`currentQuestions[currentIndex]` は無検査参照である。
 - `nextQuestion()` は現在位置を進めて再描画し、`window.scrollTo(0, 0)` を呼ぶ。最終問題では `showResult()` へ遷移する（要件6.13 / 7.1）。
 - `goHome()` は3画面の表示を切り替え、記録表示を更新し、スクロール位置を先頭へ戻す。出題画面の戻る操作と結果画面の「ホームに戻る」は同一関数を共有する（要件6.14 / 7.16）。
 - `retryMode()` は Mode で分岐する。`random` は `startRandomMode(currentQuestions.length)` を呼び、Level は `randomModalLevel` から取り直される（`currentLevel` を引き継がない。要件7.12 / 7.13）。`exam-mode` は常に `exam`、`weak` は実行中 Level で再生成し、苦手0件なら通知して結果画面を維持する（要件7.14 / 7.15）。
@@ -307,7 +309,9 @@ type LevelContent = {
 ```js
 type QuestionSetItem = {
   question: string, choices: string[], answer: number,  // 選択中 Level の投影
-  id: number, category: string, explanation: string
+  id: number, category: string, explanation: string,
+  shuffledChoices?: string[]  // showQuestion() が初回描画時に生成する並び替え後の選択肢。
+                              // 生成時に answer も並び替え後の正解位置へ更新される
 }
 ```
 
@@ -335,21 +339,21 @@ Question_Set 生成・採点・集計・永続化は入出力が明確で、入�
 
 ### Property 2: Question_Set 生成規則
 
-*For any* Question_Bank・Exam_Distribution・苦手問題リスト・出題数選択の組み合わせ（1問以上生成できるもの）について、生成された Question_Set の `id` は重複せず、`random` では件数が `min(選択件数, Bank 件数)`（全問なら Bank 件数）、`exam-mode` ではカテゴリ別件数が `min(指定件数, 完全一致する在庫件数)` でその総和が総件数（`examQuestionCount` の値を変えても不変）、`weak` では `id` 集合が「リスト ∩ Bank」と一致してリスト自体が不変であり、各要素の問題文・選択肢・正解位置は対象 Level（`exam-mode` は常に `exam`）の投影と一致し、選択肢は定義順、解説は Level 共通値と一致する。再挑戦後も同一 Mode でこの規則が成立し、`random` の件数は `min(直前の出題総数, Bank 件数)`、Level は `random` が最後にダイアログを開いた Level、`exam-mode` が `exam`、`weak` が実行中 Level となる。
+*For any* Question_Bank・Exam_Distribution・苦手問題リスト・出題数選択の組み合わせ（1問以上生成できるもの）について、生成された Question_Set の `id` は重複せず、`random` では件数が `min(選択件数, Bank 件数)`（全問なら Bank 件数）、`exam-mode` ではカテゴリ別件数が `min(指定件数, 完全一致する在庫件数)` でその総和が総件数（`examQuestionCount` の値を変えても不変）、`weak` では `id` 集合が「リスト ∩ Bank」と一致してリスト自体が不変であり、各要素の問題文・正解位置は対象 Level（`exam-mode` は常に `exam`）の投影と一致し、選択肢は集合として定義と一致（生成時点では定義順で複製し、並び替えは出題時に行う）、解説は Level 共通値と一致する。再挑戦後も同一 Mode でこの規則が成立し、`random` の件数は `min(直前の出題総数, Bank 件数)`、Level は `random` が最後にダイアログを開いた Level、`exam-mode` が `exam`、`weak` が実行中 Level となる。
 
 **Validates: Requirements 2.6, 3.2, 3.3, 3.5, 3.7, 4.1, 4.2, 4.3, 4.4, 4.6, 4.8, 4.9, 4.10, 5.7, 5.8, 5.9, 7.12, 7.13, 7.14, 9.3, 9.5, 9.6**
 
 ### Property 3: セッション初期化と各問の描画
 
-*For any* 1問以上の Question_Set について、開始直後は進捗が「1 / 出題総数」でセッション正解数とカテゴリ別正解数が0であり、各問の描画時点で進捗が「現在位置(1始まり) / 出題総数」、カテゴリ表示が当該 `category`、問題文が改行を保持した原文、選択肢が定義順に「位置(1始まり)」「. 」「選択肢文字列」を連結した全件で、解答状態は未解答かつ解説と次操作は非表示であり、セッション進行中に苦手リストが変化しても要素列と出題総数は開始時の値から変わらない。
+*For any* 1問以上の Question_Set について、開始直後は進捗が「1 / 出題総数」でセッション正解数とカテゴリ別正解数が0であり、各問の描画時点で進捗が「現在位置(1始まり) / 出題総数」、カテゴリ表示が当該 `category`、問題文が改行を保持した原文、選択肢は並び替え後の順で「位置(1始まり)」「. 」「選択肢文字列」を連結した全件（並び替え後の集合は元の `choices` と一致し、`answer` が指す選択肢文字列は並び替え前後で同一）で、解答状態は未解答かつ解説と次操作は非表示であり、同一問題を再描画しても並び順と正解位置は変わらず、セッション進行中に苦手リストが変化しても要素列と出題総数は開始時の値から変わらない。
 
-**Validates: Requirements 3.6, 5.11, 6.1, 6.2, 6.3, 6.4, 6.5**
+**Validates: Requirements 3.6, 5.11, 6.1, 6.2, 6.3, 6.4, 6.5, 6.6, 6.7**
 
 ### Property 4: 採点の判定・表示・冪等性
 
-*For any* 未解答 Question と任意の選択位置について、正誤は「選択位置 == 当該 Level の `answer`」と一致し、`answer` の選択肢は正解として、誤答時のみ選択位置の選択肢は誤答として識別できる表示になり、全選択肢が選択不可となって共通解説が表示され、次操作ラベルは現在位置が出題総数未満なら「次の問題」、等しいなら「結果を見る」となる。採点後の任意回数・任意位置の追加選択は、表示・セッション集計・保存データを最初の採点直後から変化させない。
+*For any* 未解答 Question と任意の選択位置について、正誤は「選択位置 == 並び替え後の `answer`」と一致し、`answer` の選択肢は正解として、誤答時のみ選択位置の選択肢は誤答として識別できる表示になり、全選択肢が選択不可となって共通解説が表示され、次操作ラベルは現在位置が出題総数未満なら「次の問題」、等しいなら「結果を見る」となる。採点後の任意回数・任意位置の追加選択は、表示・セッション集計・保存データを最初の採点直後から変化させない。
 
-**Validates: Requirements 6.6, 6.7, 6.8, 6.9, 6.10, 6.11, 6.12**
+**Validates: Requirements 6.8, 6.9, 6.10, 6.11, 6.12, 6.13, 6.14**
 
 ### Property 5: 苦手問題リストの更新規則
 

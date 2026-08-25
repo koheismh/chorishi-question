@@ -382,6 +382,15 @@ function showQuestion() {
     answered = false;
     const q = currentQuestions[currentIndex];
 
+    // 選択肢を初回表示時に一度だけシャッフルし、正解位置を追従させる。
+    // 元データが特定の位置に正解を固定していても、出題時にランダム化されるようにする。
+    // 一度シャッフルした並びは保持し、同じ問題を再描画しても順序が変わらないようにする。
+    if (!q.shuffledChoices) {
+        const order = shuffle(q.choices.map((choice, i) => i));
+        q.shuffledChoices = order.map(i => q.choices[i]);
+        q.answer = order.indexOf(q.answer);
+    }
+
     document.getElementById('progress-info').textContent = `${currentIndex + 1} / ${currentQuestions.length}`;
     document.getElementById('category-badge').textContent = q.category;
     document.getElementById('question-text').textContent = q.question;
@@ -391,7 +400,7 @@ function showQuestion() {
     const choicesEl = document.getElementById('choices');
     choicesEl.innerHTML = '';
 
-    q.choices.forEach((choice, i) => {
+    q.shuffledChoices.forEach((choice, i) => {
         const btn = document.createElement('button');
         btn.className = 'choice-btn';
         btn.textContent = `${i + 1}. ${choice}`;

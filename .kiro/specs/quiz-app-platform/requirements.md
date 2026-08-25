@@ -127,18 +127,20 @@
 1. WHEN QuestionがQuiz_Screenへ表示された時、THE Quiz_App SHALL 現在位置（1始まり）と出題総数を進捗として表示する
 2. WHEN QuestionがQuiz_Screenへ表示された時、THE Quiz_App SHALL 当該Questionの`category`を表示する
 3. WHEN QuestionがQuiz_Screenへ表示された時、THE Quiz_App SHALL 実行中Levelの`question`を改行を保持して表示する
-4. WHEN QuestionがQuiz_Screenへ表示された時、THE Quiz_App SHALL `choices`の全件を定義順に、1始まりの位置番号と「. 」と選択肢文字列を連結したラベルで表示する
-5. WHEN QuestionがQuiz_Screenへ表示された時、THE Quiz_App SHALL 解答状態を未解答へ戻し、解説と次操作を非表示にする
-6. WHEN 未解答Questionの選択肢が選択された時、THE Quiz_App SHALL 選択肢の0始まり位置と`answer`の一致により正誤を判定する
-7. WHEN Questionの採点が完了した時、THE Quiz_App SHALL `answer`が指す選択肢を正解として識別できる表示にする
-8. WHEN Questionの採点結果が誤答である時、THE Quiz_App SHALL 選択された選択肢を誤答として識別できる表示にする
-9. WHEN Questionの採点が完了した時、THE Quiz_App SHALL 全選択肢を選択不可にして当該Questionの`explanation`を表示する
-10. IF 採点済みQuestionの選択肢が選択された場合、THEN THE Quiz_App SHALL 正誤表示、解説、Quiz_Session集計、Progress_Store、Weak_Storeを最初の採点直後と同一に維持する
-11. WHILE 現在位置が出題総数未満である状態、WHEN Questionの採点が完了した時、THE Quiz_App SHALL 次操作のラベルを「次の問題」として表示する
-12. WHILE 現在位置が出題総数と等しい状態、WHEN Questionの採点が完了した時、THE Quiz_App SHALL 次操作のラベルを「結果を見る」として表示する
-13. WHEN 現在位置が出題総数未満の状態で次操作が選択された時、THE Quiz_App SHALL 現在位置を1つ進めて縦スクロール位置を最上部へ戻す
-14. WHEN Quiz_Screenの戻る操作が選択された時、THE Quiz_App SHALL Home_Screenだけを表示する
-15. WHEN Quiz_Sessionが途中終了された時、THE Progress_Store SHALL 採点済みQuestionによる総解答数と正解数の更新を維持する
+4. WHEN QuestionがQuiz_Screenへ初めて表示された時、THE Quiz_App SHALL 当該Questionの`choices`を無作為順に並び替え、`answer`を並び替え後の正解位置へ追従させる
+5. WHEN QuestionがQuiz_Screenへ表示された時、THE Quiz_App SHALL 並び替え後の`choices`の全件を、1始まりの位置番号と「. 」と選択肢文字列を連結したラベルで表示する
+6. WHILE 同一Questionが表示され続ける状態（採点後の再描画を含む）、THE Quiz_App SHALL 一度確定した選択肢の並び順と正解位置を変更しない
+7. WHEN QuestionがQuiz_Screenへ表示された時、THE Quiz_App SHALL 解答状態を未解答へ戻し、解説と次操作を非表示にする
+8. WHEN 未解答Questionの選択肢が選択された時、THE Quiz_App SHALL 選択肢の0始まり位置と並び替え後の`answer`の一致により正誤を判定する
+9. WHEN Questionの採点が完了した時、THE Quiz_App SHALL 並び替え後の`answer`が指す選択肢を正解として識別できる表示にする
+10. WHEN Questionの採点結果が誤答である時、THE Quiz_App SHALL 選択された選択肢を誤答として識別できる表示にする
+11. WHEN Questionの採点が完了した時、THE Quiz_App SHALL 全選択肢を選択不可にして当該Questionの`explanation`を表示する
+12. IF 採点済みQuestionの選択肢が選択された場合、THEN THE Quiz_App SHALL 正誤表示、解説、Quiz_Session集計、Progress_Store、Weak_Storeを最初の採点直後と同一に維持する
+13. WHILE 現在位置が出題総数未満である状態、WHEN Questionの採点が完了した時、THE Quiz_App SHALL 次操作のラベルを「次の問題」として表示する
+14. WHILE 現在位置が出題総数と等しい状態、WHEN Questionの採点が完了した時、THE Quiz_App SHALL 次操作のラベルを「結果を見る」として表示する
+15. WHEN 現在位置が出題総数未満の状態で次操作が選択された時、THE Quiz_App SHALL 現在位置を1つ進めて縦スクロール位置を最上部へ戻す
+16. WHEN Quiz_Screenの戻る操作が選択された時、THE Quiz_App SHALL Home_Screenだけを表示する
+17. WHEN Quiz_Sessionが途中終了された時、THE Progress_Store SHALL 採点済みQuestionによる総解答数と正解数の更新を維持する
 
 ### Requirement 7: 結果表示と再挑戦
 
@@ -195,7 +197,7 @@
 2. THE Quiz_App SHALL `appId`をlocalStorageキーの名前空間として使用する
 3. THE Question_File SHALL 各Questionの`category`をExam_Distributionのキーのいずれかと文字列完全一致させる
 4. THE Question_File SHALL 各Questionに`id`、`category`、`basic`、`exam`、`explanation`を保持し、`basic`と`exam`に`question`、4件の`choices`、0以上3以下の`answer`を保持する
-5. WHEN QuestionがQuiz_Screenへ表示された時、THE Quiz_App SHALL `choices`をQuestion_Fileの定義順で表示し、`basic`と`exam`で共通の`explanation`を使用する
+5. WHEN QuestionがQuiz_Screenへ表示された時、THE Quiz_App SHALL `choices`を出題ごとに無作為順へ並び替えて表示し（要件6.4〜6.6参照）、`basic`と`exam`で共通の`explanation`を使用する
 6. IF Exam_Distributionのカテゴリに完全一致するQuestionが0件である場合、THEN THE Quiz_App SHALL 当該カテゴリを出題数0として扱い他カテゴリの抽出を継続する
 7. THE Question_File SHALL `category`を`__proto__`および`constructor`以外の文字列として保持する
 8. THE Question_File SHALL `category`をHTML特殊文字を含まない文字列として保持する
