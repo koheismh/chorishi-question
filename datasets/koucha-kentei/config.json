@@ -1,0 +1,20 @@
+{
+  "appId": "koucha-kentei",
+  "title": "紅茶検定 模擬問題",
+  "subtitle": "紅茶の知識を深めて検定合格を目指そう！",
+  "passRate": 70,
+  "examQuestionCount": 80,
+  "examDistribution": {
+    "いれ方": 17,
+    "歴史・文化": 23,
+    "産地": 15,
+    "栽培・製造": 6,
+    "製品・市場": 11,
+    "成分・効能": 8
+  },
+  "theme": {
+    "gradientFrom": "#c0392b",
+    "gradientTo": "#8e2218",
+    "shadow": "rgba(192, 57, 43, 0.3)"
+  }
+}
