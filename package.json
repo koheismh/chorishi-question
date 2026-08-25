@@ -1,0 +1,15 @@
+{
+  "name": "quiz-multi-dataset",
+  "version": "1.0.0",
+  "description": "マルチデータセット対応クイズアプリ",
+  "private": true,
+  "scripts": {
+    "test": "vitest --run",
+    "test:watch": "vitest"
+  },
+  "devDependencies": {
+    "vitest": "^3.1.4",
+    "fast-check": "^4.1.1",
+    "jsdom": "^26.1.0"
+  }
+}
